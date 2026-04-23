@@ -1,0 +1,161 @@
+service: sicalior-controlpanel-frontend
+
+frameworkVersion: '3'
+
+provider:
+  name: aws
+  region: eu-west-1
+  stage: ${opt:stage, 'prod'}
+
+custom:
+  domainName: controlpanel.sicaliorazio.com
+
+  appConfig:
+    prod:
+      baseUrl: https://z5e5v5fxjl.execute-api.eu-west-1.amazonaws.com
+      frontUrl: https://www.sicaliorazio.com
+      loginUrl: https://controlpanel.sicaliorazio.com
+      dateBookingUrl: https://sicali.euromaster-pneumatici.it/prenota-appuntamento
+      cognitoUserPoolId: eu-west-1_JtPfK9Baj
+      cognitoClientId: s8e1p3digsrbcqh032mp49i57
+
+    dev:
+      baseUrl: https://z5e5v5fxjl.execute-api.eu-west-1.amazonaws.com
+      frontUrl: https://www.sicaliorazio.com
+      loginUrl: https://controlpanel.sicaliorazio.com
+      dateBookingUrl: https://sicali.euromaster-pneumatici.it/prenota-appuntamento
+      cognitoUserPoolId: eu-west-1_JtPfK9Baj
+      cognitoClientId: s8e1p3digsrbcqh032mp49i57
+
+resources:
+  Resources:
+
+    #######################################
+    # S3 BUCKET (PRIVATE)
+    #######################################
+
+    FrontendBucket:
+      Type: AWS::S3::Bucket
+      Properties:
+        BucketName: sicalior-controlpanel-${self:provider.stage}
+        PublicAccessBlockConfiguration:
+          BlockPublicAcls: true
+          BlockPublicPolicy: true
+          IgnorePublicAcls: true
+          RestrictPublicBuckets: true
+        OwnershipControls:
+          Rules:
+            - ObjectOwnership: BucketOwnerEnforced
+
+    #######################################
+    # CLOUDFRONT OAC
+    #######################################
+
+    FrontendOAC:
+      Type: AWS::CloudFront::OriginAccessControl
+      Properties:
+        OriginAccessControlConfig:
+          Name: sicalior-controlpanel-oac-${self:provider.stage}
+          SigningProtocol: sigv4
+          SigningBehavior: always
+          OriginAccessControlOriginType: s3
+
+    #######################################
+    # ACM CERTIFICATE (us-east-1 REQUIRED)
+    #######################################
+
+    # ⚠️ Il certificato va creato manualmente in us-east-1
+    # e poi inserisci qui l'ARN
+
+    #######################################
+    # CLOUDFRONT DISTRIBUTION
+    #######################################
+
+    FrontendDistribution:
+      Type: AWS::CloudFront::Distribution
+      Properties:
+        DistributionConfig:
+          Enabled: true
+          DefaultRootObject: index.html
+          # --- COMMENTA QUESTE RIGHE ---
+          # Aliases:
+          #   - ${self:custom.domainName}
+          # ----------------------------
+          Origins:
+            - Id: FrontendOrigin
+              DomainName:
+                Fn::GetAtt:
+                  - FrontendBucket
+                  - RegionalDomainName
+              S3OriginConfig: {}
+              OriginAccessControlId:
+                Ref: FrontendOAC
+          DefaultCacheBehavior:
+            TargetOriginId: FrontendOrigin
+            ViewerProtocolPolicy: redirect-to-https
+            AllowedMethods:
+              - GET
+              - HEAD
+            CachedMethods:
+              - GET
+              - HEAD
+            ForwardedValues:
+              QueryString: false
+          # --- COMMENTA QUESTA SEZIONE ---
+          # ViewerCertificate:
+          #   AcmCertificateArn: arn:aws:acm:us-east-1:XXXXXXXXXXXX:certificate/XXXXXXXX
+          #   SslSupportMethod: sni-only
+          # -------------------------------
+          # AGGIUNGI QUESTA PER USARE IL CERTIFICATO DEFAULT DI CLOUDFRONT
+          ViewerCertificate:
+            CloudFrontDefaultCertificate: true
+
+    #######################################
+    # BUCKET POLICY
+    #######################################
+
+    FrontendBucketPolicy:
+      Type: AWS::S3::BucketPolicy
+      Properties:
+        Bucket:
+          Ref: FrontendBucket
+        PolicyDocument:
+          Statement:
+            - Effect: Allow
+              Principal:
+                Service: cloudfront.amazonaws.com
+              Action: s3:GetObject
+              Resource:
+                Fn::Join:
+                  - ""
+                  - - "arn:aws:s3:::"
+                    - Ref: FrontendBucket
+                    - "/*"
+              Condition:
+                StringEquals:
+                  AWS:SourceArn:
+                    Fn::Sub: arn:aws:cloudfront::${AWS::AccountId}:distribution/${FrontendDistribution}
+
+  Outputs:
+
+    FrontendBucketName:
+      Value:
+        Ref: FrontendBucket
+
+    FrontendDistributionId:
+      Value:
+        Ref: FrontendDistribution
+
+    FrontendDomainName:
+      Value:
+        Fn::GetAtt:
+          - FrontendDistribution
+          - DomainName
+
+    FrontendConfigUrl:
+      Value:
+        Fn::Join:
+          - ""
+          - - "https://"
+            - Fn::GetAtt: [FrontendDistribution, DomainName]
+            - "/config.json"
