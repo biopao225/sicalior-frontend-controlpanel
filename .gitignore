@@ -35,7 +35,6 @@ migrate_working_dir/
 .pub/
 build/
 coverage/
-/pubspec.lock
 **/doc/api/
 
 # Generated files (IMPORTANT)
