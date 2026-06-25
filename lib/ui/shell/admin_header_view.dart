@@ -4,6 +4,7 @@ import 'package:frontend_shared/frontend_shared.dart';
 
 import '../../core/state/menu_state.dart';
 import '../../core/state/dashboard_state.dart';
+import '../../core/state/notifications_state.dart';
 
 /// Header del pannello admin: pulsante menu (hamburger) a sinistra, logo
 /// centrale, identità utente + logout a destra.
@@ -24,52 +25,60 @@ class AdminHeaderWidget extends StatelessWidget {
           height: 64,
           child: Row(
             children: [
-              // ─── MENU HAMBURGER ───
-              Builder(
-                builder: (context) => IconButton(
-                  tooltip: 'Menu',
-                  icon: const Icon(Icons.menu, color: Colors.white),
-                  onPressed: () => Scaffold.of(context).openDrawer(),
-                ),
-              ),
-
-              // ─── LOGO ───
+              // ─── LATO SX: menu hamburger ───
               Expanded(
-                child: Center(
-                  child: Image.asset(
-                    'assets/images/logo_aziendale.png',
-                    height: 44,
-                    fit: BoxFit.contain,
-                  ),
-                ),
-              ),
-
-              // ─── UTENTE + LOGOUT ───
-              if (adminState.cognitoUsername != null)
-                Padding(
-                  padding: const EdgeInsets.only(right: 4),
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 180),
-                    child: Text(
-                      adminState.cognitoUsername!,
-                      textAlign: TextAlign.right,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 13,
-                      ),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Builder(
+                    builder: (context) => IconButton(
+                      tooltip: 'Menu',
+                      icon: const Icon(Icons.menu, color: Colors.white),
+                      onPressed: () => Scaffold.of(context).openDrawer(),
                     ),
                   ),
                 ),
-              IconButton(
-                tooltip: 'Esci',
-                icon: const Icon(Icons.logout, color: Colors.white),
-                onPressed: () {
-                  context.read<DashboardState>().reset();
-                  context.read<MenuState>().reset();
-                  context.read<AdminAppState>().logout();
-                },
+              ),
+
+              // ─── LOGO (larghezza naturale → centrato sulla pagina) ───
+              Image.asset(
+                'assets/images/logo_aziendale.png',
+                height: 44,
+                fit: BoxFit.contain,
+              ),
+
+              // ─── LATO DX: utente + logout (stessa flex del sx) ───
+              Expanded(
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    if (adminState.cognitoUsername != null)
+                      Flexible(
+                        child: Padding(
+                          padding: const EdgeInsets.only(right: 4),
+                          child: Text(
+                            adminState.cognitoUsername!,
+                            textAlign: TextAlign.right,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 13,
+                            ),
+                          ),
+                        ),
+                      ),
+                    IconButton(
+                      tooltip: 'Esci',
+                      icon: const Icon(Icons.logout, color: Colors.white),
+                      onPressed: () {
+                        context.read<DashboardState>().reset();
+                        context.read<NotificationsState>().reset();
+                        context.read<MenuState>().reset();
+                        context.read<AdminAppState>().logout();
+                      },
+                    ),
+                  ],
+                ),
               ),
             ],
           ),

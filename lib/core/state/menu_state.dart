@@ -35,8 +35,9 @@ extension AdminSectionInfo on AdminSection {
     }
   }
 
-  /// In Milestone 1 solo la dashboard è implementata.
-  bool get enabled => this == AdminSection.dashboard;
+  /// Sezioni attualmente implementate.
+  bool get enabled =>
+      this == AdminSection.dashboard || this == AdminSection.notifiche;
 }
 
 /// Gestisce la sezione corrente selezionata dal menu.
