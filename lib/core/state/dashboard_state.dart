@@ -12,7 +12,7 @@ class DashboardState extends ChangeNotifier {
   // ─────────────────────────────
   // RANGE DATA
   // ─────────────────────────────
-  DateRangePreset _preset = DateRangePreset.meseInCorso;
+  DateRangePreset _preset = DateRangePreset.oggi;
   DateTime? _anchor;
 
   DateRangePreset get preset => _preset;
@@ -71,7 +71,7 @@ class DashboardState extends ChangeNotifier {
 
   /// Reset alla disconnessione.
   void reset() {
-    _preset = DateRangePreset.meseInCorso;
+    _preset = DateRangePreset.oggi;
     _anchor = null;
     _stats = DashboardStats.empty;
     _error = null;

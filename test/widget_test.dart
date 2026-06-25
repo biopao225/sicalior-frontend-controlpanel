@@ -6,10 +6,10 @@ import 'package:frontend_controlpanel/core/utils/date_ranges.dart';
 void main() {
   final now = DateTime(2026, 6, 24); // mercoledì
 
-  test('giorno precedente', () {
-    final r = DateRanges.resolve(DateRangePreset.giornoPrecedente, now: now);
-    expect(r.from, DateTime(2026, 6, 23));
-    expect(r.to, DateTime(2026, 6, 23));
+  test('oggi', () {
+    final r = DateRanges.resolve(DateRangePreset.oggi, now: now);
+    expect(r.from, DateTime(2026, 6, 24));
+    expect(r.to, DateTime(2026, 6, 24));
   });
 
   test('mese in corso', () {

@@ -2,7 +2,7 @@ import 'package:intl/intl.dart';
 
 /// Tipologie di preset per il filtro temporale della dashboard.
 enum DateRangePreset {
-  giornoPrecedente,
+  oggi,
   giornoSpecifico,
   settimanaPrecedente,
   settimanaSpecifica,
@@ -17,8 +17,8 @@ enum DateRangePreset {
 extension DateRangePresetInfo on DateRangePreset {
   String get label {
     switch (this) {
-      case DateRangePreset.giornoPrecedente:
-        return 'Giorno precedente';
+      case DateRangePreset.oggi:
+        return 'Oggi';
       case DateRangePreset.giornoSpecifico:
         return 'Giorno specifico';
       case DateRangePreset.settimanaPrecedente:
@@ -87,9 +87,8 @@ class DateRanges {
     final a = _dateOnly(anchor ?? today);
 
     switch (preset) {
-      case DateRangePreset.giornoPrecedente:
-        final d = today.subtract(const Duration(days: 1));
-        return DateRange(d, d);
+      case DateRangePreset.oggi:
+        return DateRange(today, today);
 
       case DateRangePreset.giornoSpecifico:
         return DateRange(a, a);

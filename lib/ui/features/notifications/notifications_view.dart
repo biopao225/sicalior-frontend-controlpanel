@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../../core/state/notifications_state.dart';
 import 'notifications_filter_view.dart';
 import 'notifications_list_view.dart';
+import 'notifications_selection_bar.dart';
 
 class NotificationsView extends StatefulWidget {
   const NotificationsView({super.key});
@@ -50,6 +51,10 @@ class _NotificationsViewState extends State<NotificationsView> {
           ),
         ),
         Divider(height: 1, thickness: 1, color: theme.colorScheme.primary),
+
+        // Barra azioni di massa (compare quando c'è una selezione)
+        const NotificationsSelectionBar(),
+
         Expanded(
           child: state.isLoading
               ? const Center(child: CircularProgressIndicator())

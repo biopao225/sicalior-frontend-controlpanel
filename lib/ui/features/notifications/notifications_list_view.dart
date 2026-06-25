@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 import 'package:frontend_shared/frontend_shared.dart';
 
+import '../../../core/state/notifications_state.dart';
 import '../../../core/utils/severity_style.dart';
 import 'notification_detail_dialog.dart';
 
@@ -21,16 +23,17 @@ class NotificationsListView extends StatelessWidget {
   Widget build(BuildContext context) {
     final width = MediaQuery.of(context).size.width;
     final isNarrow = width < 800;
+    final state = context.watch<NotificationsState>();
 
     if (items.isEmpty) {
       return const Center(child: Text('Nessuna notifica trovata'));
     }
 
-    return isNarrow ? _mobile(context) : _desktop(context);
+    return isNarrow ? _mobile(context, state) : _desktop(context, state);
   }
 
   // ─────────────── DESKTOP ───────────────
-  Widget _desktop(BuildContext context) {
+  Widget _desktop(BuildContext context, NotificationsState state) {
     final headerStyle =
         const TextStyle(fontWeight: FontWeight.w600, color: Colors.white);
 
@@ -45,10 +48,10 @@ class NotificationsListView extends StatelessWidget {
             ),
             child: Padding(
               padding:
-                  const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
               child: Row(
                 children: [
-                  _cell('#', flex: 2, alignment: Alignment.center, style: headerStyle),
+                  _masterHeaderCell(context, state),
                   _cell('Sorgente', flex: 2, style: headerStyle),
                   _cell('Tipo', flex: 3, style: headerStyle),
                   _cell('Descrizione', flex: 5, style: headerStyle),
@@ -64,16 +67,70 @@ class NotificationsListView extends StatelessWidget {
             itemCount: items.length,
             separatorBuilder: (_, _) => Divider(color: Colors.grey.withAlpha(38)),
             itemBuilder: (context, index) =>
-                _desktopRow(context, items[index], startIndex + index + 1),
+                _desktopRow(context, state, items[index], startIndex + index + 1),
           ),
         ),
       ],
     );
   }
 
-  Widget _desktopRow(BuildContext context, NotificationItem item, int progressive) {
+  /// Master checkbox (tri-state) + menu Tutti / Nessuno / Inverti.
+  Widget _masterHeaderCell(BuildContext context, NotificationsState state) {
+    final bool? value = (state.selectAllMatching || state.allOnPageSelected)
+        ? true
+        : (state.hasSelection ? null : false);
+
+    return Expanded(
+      flex: 3,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Checkbox(
+            tristate: true,
+            value: value,
+            side: const BorderSide(color: Colors.white, width: 2),
+            fillColor: WidgetStateProperty.resolveWith((states) {
+              return states.contains(WidgetState.selected)
+                  ? Colors.white
+                  : Colors.transparent;
+            }),
+            checkColor: ThemeConfig.primarySoft,
+            onChanged: (_) =>
+                value == true ? state.selectNone() : state.selectAllOnPage(),
+          ),
+          PopupMenuButton<String>(
+            tooltip: 'Selezione',
+            icon: const Icon(Icons.arrow_drop_down, color: Colors.white),
+            onSelected: (v) {
+              switch (v) {
+                case 'all':
+                  state.selectAllOnPage();
+                case 'none':
+                  state.selectNone();
+                case 'invert':
+                  state.invertOnPage();
+              }
+            },
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: 'all', child: Text('Tutti')),
+              PopupMenuItem(value: 'none', child: Text('Nessuno')),
+              PopupMenuItem(value: 'invert', child: Text('Inverti')),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _desktopRow(
+    BuildContext context,
+    NotificationsState state,
+    NotificationItem item,
+    int progressive,
+  ) {
     final style = SeverityStyle.of(item.severity);
     final weight = item.viewed ? FontWeight.w400 : FontWeight.w700;
+    final selected = state.isSelected(item.id);
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
@@ -82,20 +139,26 @@ class NotificationsListView extends StatelessWidget {
         onTap: () => showNotificationDetail(context, item),
         child: Ink(
           decoration: BoxDecoration(
-            color: style.color.withValues(alpha: item.forwarded ? 0.18 : 0.07),
+            color: selected
+                ? style.color.withValues(alpha: 0.22)
+                : style.color.withValues(alpha: item.forwarded ? 0.14 : 0.07),
             borderRadius: BorderRadius.circular(8),
             border: Border(left: BorderSide(color: style.color, width: 4)),
           ),
           child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+            padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 8),
             child: Row(
               children: [
-                // PROGRESSIVO + PIN (se sospesa)
+                // CHECKBOX + PROGRESSIVO + PIN
                 Expanded(
-                  flex: 2,
+                  flex: 3,
                   child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
+                    mainAxisSize: MainAxisSize.min,
                     children: [
+                      Checkbox(
+                        value: selected,
+                        onChanged: (_) => state.toggleSelect(item.id),
+                      ),
                       Text('$progressive', style: TextStyle(fontWeight: weight)),
                       if (item.forwarded) ...[
                         const SizedBox(width: 4),
@@ -118,7 +181,7 @@ class NotificationsListView extends StatelessWidget {
   }
 
   // ─────────────── MOBILE ───────────────
-  Widget _mobile(BuildContext context) {
+  Widget _mobile(BuildContext context, NotificationsState state) {
     return ListView.separated(
       padding: const EdgeInsets.all(16),
       itemCount: items.length,
@@ -128,23 +191,30 @@ class NotificationsListView extends StatelessWidget {
         final progressive = startIndex + index + 1;
         final style = SeverityStyle.of(item.severity);
         final weight = item.viewed ? FontWeight.w400 : FontWeight.w700;
+        final selected = state.isSelected(item.id);
 
         return InkWell(
           borderRadius: BorderRadius.circular(12),
           onTap: () => showNotificationDetail(context, item),
           child: Ink(
             decoration: BoxDecoration(
-              color: style.color.withValues(alpha: item.forwarded ? 0.18 : 0.08),
+              color: selected
+                  ? style.color.withValues(alpha: 0.22)
+                  : style.color.withValues(alpha: item.forwarded ? 0.16 : 0.08),
               borderRadius: BorderRadius.circular(12),
               border: Border(left: BorderSide(color: style.color, width: 4)),
             ),
             child: Padding(
-              padding: const EdgeInsets.all(14),
+              padding: const EdgeInsets.fromLTRB(6, 8, 14, 12),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
                     children: [
+                      Checkbox(
+                        value: selected,
+                        onChanged: (_) => state.toggleSelect(item.id),
+                      ),
                       Text('#$progressive',
                           style: TextStyle(
                               fontWeight: weight, color: Colors.grey.shade700)),
@@ -161,25 +231,34 @@ class NotificationsListView extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 6),
-                  Text(
-                    item.tipoNotificaDescrizione,
-                    style: TextStyle(fontWeight: FontWeight.w700, color: style.color),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    item.descrizione,
-                    maxLines: 3,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontWeight: weight),
-                  ),
-                  const SizedBox(height: 8),
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: Text(_fmt(item.created),
-                        style: Theme.of(context)
-                            .textTheme
-                            .bodySmall
-                            ?.copyWith(color: Colors.grey.shade600)),
+                  Padding(
+                    padding: const EdgeInsets.only(left: 8),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          item.tipoNotificaDescrizione,
+                          style: TextStyle(
+                              fontWeight: FontWeight.w700, color: style.color),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          item.descrizione,
+                          maxLines: 3,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontWeight: weight),
+                        ),
+                        const SizedBox(height: 8),
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: Text(_fmt(item.created),
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .bodySmall
+                                  ?.copyWith(color: Colors.grey.shade600)),
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),

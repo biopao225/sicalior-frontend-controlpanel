@@ -41,6 +41,112 @@ class NotificationsState extends ChangeNotifier {
   String? error;
   bool _loadedOnce = false;
 
+  // ─────────────── SELEZIONE (stile Gmail) ───────────────
+  final Set<String> _selected = {};
+
+  /// Quando true, l'operazione riguarda TUTTE le notifiche che corrispondono
+  /// ai filtri (bypassa la paginazione), non solo gli id selezionati.
+  bool _selectAllMatching = false;
+
+  bool get selectAllMatching => _selectAllMatching;
+
+  bool isSelected(String id) => _selectAllMatching || _selected.contains(id);
+
+  bool get hasSelection => _selectAllMatching || _selected.isNotEmpty;
+
+  /// Numero di elementi coinvolti dall'operazione.
+  int get selectionCount =>
+      _selectAllMatching ? totalRows : _selected.length;
+
+  /// Tutti gli elementi della pagina corrente sono selezionati.
+  bool get allOnPageSelected =>
+      items.isNotEmpty && items.every((i) => _selected.contains(i.id));
+
+  /// Mostra il banner "seleziona tutte le N" (più pagine disponibili).
+  bool get canSelectAllMatching =>
+      !_selectAllMatching && allOnPageSelected && totalRows > items.length;
+
+  List<String> get _pageIds => items.map((e) => e.id).toList();
+
+  void toggleSelect(String id) {
+    if (_selectAllMatching) {
+      // Esce dalla modalità "tutti": riparte dalla pagina meno l'elemento.
+      _selectAllMatching = false;
+      _selected
+        ..clear()
+        ..addAll(_pageIds)
+        ..remove(id);
+    } else {
+      if (!_selected.add(id)) _selected.remove(id);
+    }
+    notifyListeners();
+  }
+
+  void selectAllOnPage() {
+    _selectAllMatching = false;
+    _selected
+      ..clear()
+      ..addAll(_pageIds);
+    notifyListeners();
+  }
+
+  void selectNone() {
+    _selectAllMatching = false;
+    _selected.clear();
+    notifyListeners();
+  }
+
+  void invertOnPage() {
+    _selectAllMatching = false;
+    final current = Set<String>.from(_selected);
+    _selected
+      ..clear()
+      ..addAll(_pageIds.where((id) => !current.contains(id)));
+    notifyListeners();
+  }
+
+  /// Estende la selezione a tutte le notifiche che corrispondono ai filtri.
+  void selectAllMatchingFilter() {
+    _selectAllMatching = true;
+    notifyListeners();
+  }
+
+  void _clearSelection() {
+    _selected.clear();
+    _selectAllMatching = false;
+  }
+
+  /// Applica viewed (true/false) alla selezione corrente.
+  Future<void> setSelectedViewed(bool viewed) async {
+    final api = _api;
+    if (api == null || !hasSelection) return;
+
+    isLoading = true;
+    notifyListeners();
+
+    try {
+      if (_selectAllMatching) {
+        await api.setNotificationsViewedByFilter(
+          viewed: viewed,
+          severity: severity,
+          source: source,
+          type: typeId,
+          dateFrom: dateFrom,
+          dateTo: dateTo,
+          forwarded: forwardedOnly ? true : null,
+        );
+      } else {
+        await api.setNotificationsViewedByIds(_selected.toList(), viewed);
+      }
+      _clearSelection();
+      await load(); // ricarica (load azzera comunque la selezione)
+    } catch (e) {
+      error = e.toString().replaceFirst('Exception: ', '');
+      isLoading = false;
+      notifyListeners();
+    }
+  }
+
   Future<void> ensureLoaded() async {
     if (_loadedOnce) return;
     _loadedOnce = true;
@@ -64,6 +170,7 @@ class NotificationsState extends ChangeNotifier {
 
     isLoading = true;
     error = null;
+    _clearSelection();
     notifyListeners();
 
     try {
@@ -183,5 +290,6 @@ class NotificationsState extends ChangeNotifier {
     error = null;
     isLoading = false;
     _loadedOnce = false;
+    _clearSelection();
   }
 }
