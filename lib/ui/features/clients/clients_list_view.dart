@@ -131,13 +131,16 @@ class _ClientsListViewState extends State<ClientsListView> {
                       child: SelectableText('Errore: ${state.listError}',
                           style: TextStyle(color: Colors.red.shade700)),
                     )
-                  : _table(context, state),
+                  : (MediaQuery.of(context).size.width < 800
+                      ? _narrowList(context, state)
+                      : _table(context, state)),
         ),
         _PaginationBar(state: state),
       ],
     );
   }
 
+  // ─────────────── DESKTOP (tabella) ───────────────
   Widget _table(BuildContext context, ClientsState state) {
     if (state.items.isEmpty) {
       return const Center(child: Text('Nessun cliente trovato'));
@@ -214,6 +217,76 @@ class _ClientsListViewState extends State<ClientsListView> {
       ),
     );
   }
+
+  // ─────────────── MOBILE (card) ───────────────
+  Widget _narrowList(BuildContext context, ClientsState state) {
+    if (state.items.isEmpty) {
+      return const Center(child: Text('Nessun cliente trovato'));
+    }
+    return ListView.separated(
+      padding: const EdgeInsets.all(16),
+      itemCount: state.items.length,
+      separatorBuilder: (_, _) => const SizedBox(height: 12),
+      itemBuilder: (context, index) =>
+          _narrowCard(context, state, state.items[index]),
+    );
+  }
+
+  Widget _narrowCard(BuildContext context, ClientsState state, ClientListItem c) {
+    final theme = Theme.of(context);
+    return Ink(
+      decoration: BoxDecoration(
+        color: ThemeConfig.primarySoft.withValues(alpha: 0.06),
+        borderRadius: BorderRadius.circular(12),
+        border: const Border(
+          left: BorderSide(color: ThemeConfig.primarySoft, width: 4),
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 4, 8, 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Riga 1: codice + ragsoc + comandi (allineati a destra)
+            Row(
+              children: [
+                Text(c.codice,
+                    style: const TextStyle(fontWeight: FontWeight.w700)),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(c.ragsoc,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontWeight: FontWeight.w600)),
+                ),
+                _commands(context, state, c),
+              ],
+            ),
+            if (c.email.isNotEmpty)
+              _line(Icons.email_outlined, c.email),
+            if (c.telefono.isNotEmpty)
+              _line(Icons.phone_outlined, c.telefono),
+            const SizedBox(height: 4),
+            Text(
+              'Creato ${_fmt(c.created)}  ·  Modificato ${_fmt(c.modified)}',
+              style: theme.textTheme.bodySmall
+                  ?.copyWith(color: Colors.grey.shade600),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _line(IconData icon, String text) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 1),
+        child: Row(
+          children: [
+            Icon(icon, size: 15, color: Colors.grey.shade600),
+            const SizedBox(width: 6),
+            Expanded(child: Text(text, overflow: TextOverflow.ellipsis)),
+          ],
+        ),
+      );
 
   Widget _commands(BuildContext context, ClientsState state, ClientListItem c) {
     return Row(
@@ -324,67 +397,61 @@ class _PaginationBar extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         child: Row(
           children: [
-            Expanded(
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Text('Per pagina:'),
-                  const SizedBox(width: 8),
-                  DropdownButton<int>(
-                    value: state.perPage,
-                    underline: const SizedBox.shrink(),
-                    items: ClientsState.perPageOptions
-                        .map((v) => DropdownMenuItem(value: v, child: Text('$v')))
-                        .toList(),
-                    onChanged: (v) {
-                      if (v != null) state.setPerPage(v);
-                    },
-                  ),
-                ],
-              ),
+            // SX: righe per pagina (larghezza naturale)
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text('Per pagina:'),
+                const SizedBox(width: 8),
+                DropdownButton<int>(
+                  value: state.perPage,
+                  underline: const SizedBox.shrink(),
+                  items: ClientsState.perPageOptions
+                      .map((v) => DropdownMenuItem(value: v, child: Text('$v')))
+                      .toList(),
+                  onChanged: (v) {
+                    if (v != null) state.setPerPage(v);
+                  },
+                ),
+              ],
             ),
+            // CENTRO: totale (flessibile, ellipsis)
             Expanded(
               child: Center(
                 child: Text('${state.totalRows} clienti',
+                    overflow: TextOverflow.ellipsis,
                     style: Theme.of(context).textTheme.bodyMedium),
               ),
             ),
-            Expanded(
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  IconButton(
-                    tooltip: 'Prima',
-                    icon: const Icon(Icons.first_page),
-                    onPressed: state.page > 1 ? () => state.setPage(1) : null,
-                  ),
-                  IconButton(
-                    tooltip: 'Precedente',
-                    icon: const Icon(Icons.chevron_left),
-                    onPressed:
-                        state.page > 1 ? () => state.setPage(state.page - 1) : null,
-                  ),
-                  Text('${state.page} / ${state.totalPages}'),
-                  IconButton(
-                    tooltip: 'Successiva',
-                    icon: const Icon(Icons.chevron_right),
-                    onPressed: state.page < state.totalPages
-                        ? () => state.setPage(state.page + 1)
-                        : null,
-                  ),
-                  IconButton(
-                    tooltip: 'Ultima',
-                    icon: const Icon(Icons.last_page),
-                    onPressed: state.page < state.totalPages
-                        ? () => state.setPage(state.totalPages)
-                        : null,
-                  ),
-                ],
-              ),
-            ),
+            // DX: navigazione (icone compatte, larghezza naturale)
+            _navButton(Icons.first_page, 'Prima',
+                state.page > 1 ? () => state.setPage(1) : null),
+            _navButton(Icons.chevron_left, 'Precedente',
+                state.page > 1 ? () => state.setPage(state.page - 1) : null),
+            Text('${state.page} / ${state.totalPages}'),
+            _navButton(Icons.chevron_right, 'Successiva',
+                state.page < state.totalPages
+                    ? () => state.setPage(state.page + 1)
+                    : null),
+            _navButton(Icons.last_page, 'Ultima',
+                state.page < state.totalPages
+                    ? () => state.setPage(state.totalPages)
+                    : null),
           ],
         ),
       ),
+    );
+  }
+
+  Widget _navButton(IconData icon, String tooltip, VoidCallback? onPressed) {
+    return IconButton(
+      tooltip: tooltip,
+      icon: Icon(icon),
+      onPressed: onPressed,
+      visualDensity: VisualDensity.compact,
+      padding: const EdgeInsets.all(2),
+      constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+      splashRadius: 18,
     );
   }
 }

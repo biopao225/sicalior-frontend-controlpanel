@@ -88,75 +88,65 @@ class _PaginationBar extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         child: Row(
           children: [
-            // SX: righe per pagina
-            Expanded(
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Text('Per pagina:'),
-                  const SizedBox(width: 8),
-                  DropdownButton<int>(
-                    value: state.perPage,
-                    underline: const SizedBox.shrink(),
-                    items: NotificationsState.perPageOptions
-                        .map((v) => DropdownMenuItem(value: v, child: Text('$v')))
-                        .toList(),
-                    onChanged: (v) {
-                      if (v != null) state.setPerPage(v);
-                    },
-                  ),
-                ],
-              ),
+            // SX: righe per pagina (larghezza naturale)
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text('Per pagina:'),
+                const SizedBox(width: 8),
+                DropdownButton<int>(
+                  value: state.perPage,
+                  underline: const SizedBox.shrink(),
+                  items: NotificationsState.perPageOptions
+                      .map((v) => DropdownMenuItem(value: v, child: Text('$v')))
+                      .toList(),
+                  onChanged: (v) {
+                    if (v != null) state.setPerPage(v);
+                  },
+                ),
+              ],
             ),
 
-            // CENTRO: totale notifiche
+            // CENTRO: totale (flessibile, ellipsis)
             Expanded(
               child: Center(
                 child: Text(
                   '${state.totalRows} notifiche',
+                  overflow: TextOverflow.ellipsis,
                   style: Theme.of(context).textTheme.bodyMedium,
                 ),
               ),
             ),
 
-            // DX: navigazione pagine
-            Expanded(
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  IconButton(
-                    tooltip: 'Prima',
-                    icon: const Icon(Icons.first_page),
-                    onPressed: state.page > 1 ? () => state.setPage(1) : null,
-                  ),
-                  IconButton(
-                    tooltip: 'Precedente',
-                    icon: const Icon(Icons.chevron_left),
-                    onPressed: state.page > 1
-                        ? () => state.setPage(state.page - 1)
-                        : null,
-                  ),
-                  Text('${state.page} / ${state.totalPages}'),
-                  IconButton(
-                    tooltip: 'Successiva',
-                    icon: const Icon(Icons.chevron_right),
-                    onPressed: state.page < state.totalPages
-                        ? () => state.setPage(state.page + 1)
-                        : null,
-                  ),
-                  IconButton(
-                    tooltip: 'Ultima',
-                    icon: const Icon(Icons.last_page),
-                    onPressed: state.page < state.totalPages
-                        ? () => state.setPage(state.totalPages)
-                        : null,
-                  ),
-                ],
-              ),
-            ),
+            // DX: navigazione pagine (icone compatte, larghezza naturale)
+            _navButton(Icons.first_page, 'Prima',
+                state.page > 1 ? () => state.setPage(1) : null),
+            _navButton(Icons.chevron_left, 'Precedente',
+                state.page > 1 ? () => state.setPage(state.page - 1) : null),
+            Text('${state.page} / ${state.totalPages}'),
+            _navButton(Icons.chevron_right, 'Successiva',
+                state.page < state.totalPages
+                    ? () => state.setPage(state.page + 1)
+                    : null),
+            _navButton(Icons.last_page, 'Ultima',
+                state.page < state.totalPages
+                    ? () => state.setPage(state.totalPages)
+                    : null),
           ],
         ),
       ),
+    );
+  }
+
+  Widget _navButton(IconData icon, String tooltip, VoidCallback? onPressed) {
+    return IconButton(
+      tooltip: tooltip,
+      icon: Icon(icon),
+      onPressed: onPressed,
+      visualDensity: VisualDensity.compact,
+      padding: const EdgeInsets.all(2),
+      constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+      splashRadius: 18,
     );
   }
 }

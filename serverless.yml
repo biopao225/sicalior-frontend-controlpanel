@@ -30,87 +30,73 @@ custom:
 
 resources:
 
-  Conditions:
-    IsProd:
-      Fn::Equals:
-        - ${self:provider.stage}
-        - prod
+  - Conditions:
+      IsProd:
+        Fn::Equals:
+          - ${self:provider.stage}
+          - prod
 
-  Resources:
+    Resources:
 
-    #######################################
-    # S3 BUCKET (PRIVATE)
-    #######################################
+      #######################################
+      # S3 BUCKET (PRIVATE)
+      #######################################
 
-    FrontendBucket:
-      Type: AWS::S3::Bucket
-      Properties:
-        BucketName: sicalior-controlpanel-${self:provider.stage}
-        PublicAccessBlockConfiguration:
-          BlockPublicAcls: true
-          BlockPublicPolicy: true
-          IgnorePublicAcls: true
-          RestrictPublicBuckets: true
-        OwnershipControls:
-          Rules:
-            - ObjectOwnership: BucketOwnerEnforced
+      FrontendBucket:
+        Type: AWS::S3::Bucket
+        Properties:
+          BucketName: sicalior-controlpanel-${self:provider.stage}
+          PublicAccessBlockConfiguration:
+            BlockPublicAcls: true
+            BlockPublicPolicy: true
+            IgnorePublicAcls: true
+            RestrictPublicBuckets: true
+          OwnershipControls:
+            Rules:
+              - ObjectOwnership: BucketOwnerEnforced
 
-    #######################################
-    # CLOUDFRONT OAC
-    #######################################
+      #######################################
+      # CLOUDFRONT OAC
+      #######################################
 
-    FrontendOAC:
-      Type: AWS::CloudFront::OriginAccessControl
-      Properties:
-        OriginAccessControlConfig:
-          Name: sicalior-controlpanel-oac-${self:provider.stage}
-          SigningProtocol: sigv4
-          SigningBehavior: always
-          OriginAccessControlOriginType: s3
+      FrontendOAC:
+        Type: AWS::CloudFront::OriginAccessControl
+        Properties:
+          OriginAccessControlConfig:
+            Name: sicalior-controlpanel-oac-${self:provider.stage}
+            SigningProtocol: sigv4
+            SigningBehavior: always
+            OriginAccessControlOriginType: s3
 
-    #######################################
-    # CLOUDFRONT DISTRIBUTION
-    #######################################
+      #######################################
+      # CLOUDFRONT DISTRIBUTION
+      #######################################
 
-    FrontendDistribution:
-      Type: AWS::CloudFront::Distribution
-      Properties:
-        DistributionConfig:
-          Enabled: true
-          DefaultRootObject: index.html
+      FrontendDistribution:
+        Type: AWS::CloudFront::Distribution
+        Properties:
+          DistributionConfig:
+            Enabled: true
+            DefaultRootObject: index.html
 
-          Aliases:
-            Fn::If:
-              - IsProd
-              -
-                - ${self:custom.domainName}
-              - !Ref AWS::NoValue
+            Aliases:
+              Fn::If:
+                - IsProd
+                -
+                  - ${self:custom.domainName}
+                - !Ref AWS::NoValue
 
-          Origins:
-            - Id: FrontendOrigin
-              DomainName:
-                Fn::GetAtt:
-                  - FrontendBucket
-                  - RegionalDomainName
-              S3OriginConfig: {}
-              OriginAccessControlId:
-                Ref: FrontendOAC
+            Origins:
+              - Id: FrontendOrigin
+                DomainName:
+                  Fn::GetAtt:
+                    - FrontendBucket
+                    - RegionalDomainName
+                S3OriginConfig: {}
+                OriginAccessControlId:
+                  Ref: FrontendOAC
 
-          DefaultCacheBehavior:
-            TargetOriginId: FrontendOrigin
-            ViewerProtocolPolicy: redirect-to-https
-            AllowedMethods:
-              - GET
-              - HEAD
-            CachedMethods:
-              - GET
-              - HEAD
-            ForwardedValues:
-              QueryString: false
-
-          # config.json sempre fresco (no cache)
-          CacheBehaviors:
-            - PathPattern: config.json
+            DefaultCacheBehavior:
               TargetOriginId: FrontendOrigin
               ViewerProtocolPolicy: redirect-to-https
               AllowedMethods:
@@ -121,79 +107,93 @@ resources:
                 - HEAD
               ForwardedValues:
                 QueryString: false
-              MinTTL: 0
-              DefaultTTL: 0
-              MaxTTL: 0
 
-          ViewerCertificate:
-            Fn::If:
-              - IsProd
-              - AcmCertificateArn: ${self:custom.cloudfrontCertArn}
-                SslSupportMethod: sni-only
-              - CloudFrontDefaultCertificate: true
+            # config.json sempre fresco (no cache)
+            CacheBehaviors:
+              - PathPattern: config.json
+                TargetOriginId: FrontendOrigin
+                ViewerProtocolPolicy: redirect-to-https
+                AllowedMethods:
+                  - GET
+                  - HEAD
+                CachedMethods:
+                  - GET
+                  - HEAD
+                ForwardedValues:
+                  QueryString: false
+                MinTTL: 0
+                DefaultTTL: 0
+                MaxTTL: 0
 
-    #######################################
-    # BUCKET POLICY
-    #######################################
+            ViewerCertificate:
+              Fn::If:
+                - IsProd
+                - AcmCertificateArn: ${self:custom.cloudfrontCertArn}
+                  SslSupportMethod: sni-only
+                - CloudFrontDefaultCertificate: true
 
-    FrontendBucketPolicy:
-      Type: AWS::S3::BucketPolicy
-      Properties:
-        Bucket:
+      #######################################
+      # BUCKET POLICY
+      #######################################
+
+      FrontendBucketPolicy:
+        Type: AWS::S3::BucketPolicy
+        Properties:
+          Bucket:
+            Ref: FrontendBucket
+          PolicyDocument:
+            Statement:
+              - Effect: Allow
+                Principal:
+                  Service: cloudfront.amazonaws.com
+                Action: s3:GetObject
+                Resource:
+                  Fn::Join:
+                    - ""
+                    - - "arn:aws:s3:::"
+                      - Ref: FrontendBucket
+                      - "/*"
+                Condition:
+                  StringEquals:
+                    AWS:SourceArn:
+                      Fn::Sub: arn:aws:cloudfront::${AWS::AccountId}:distribution/${FrontendDistribution}
+
+      #######################################
+      # ROUTE53 — record pubblico (solo prod)
+      #######################################
+
+      FrontendDnsRecord:
+        Type: AWS::Route53::RecordSet
+        Condition: IsProd
+        Properties:
+          HostedZoneName: sicaliorazio.com.
+          Name: ${self:custom.domainName}.
+          Type: A
+          AliasTarget:
+            DNSName:
+              Fn::GetAtt:
+                - FrontendDistribution
+                - DomainName
+            HostedZoneId: ${self:custom.cloudfrontHostedZoneId}
+
+    Outputs:
+
+      FrontendBucketName:
+        Value:
           Ref: FrontendBucket
-        PolicyDocument:
-          Statement:
-            - Effect: Allow
-              Principal:
-                Service: cloudfront.amazonaws.com
-              Action: s3:GetObject
-              Resource:
-                Fn::Join:
-                  - ""
-                  - - "arn:aws:s3:::"
-                    - Ref: FrontendBucket
-                    - "/*"
-              Condition:
-                StringEquals:
-                  AWS:SourceArn:
-                    Fn::Sub: arn:aws:cloudfront::${AWS::AccountId}:distribution/${FrontendDistribution}
 
-    #######################################
-    # ROUTE53 — record pubblico (solo prod)
-    #######################################
+      FrontendDistributionId:
+        Value:
+          Ref: FrontendDistribution
 
-    FrontendDnsRecord:
-      Type: AWS::Route53::RecordSet
-      Condition: IsProd
-      Properties:
-        HostedZoneName: sicaliorazio.com.
-        Name: ${self:custom.domainName}.
-        Type: A
-        AliasTarget:
-          DNSName:
-            Fn::GetAtt:
-              - FrontendDistribution
-              - DomainName
-          HostedZoneId: ${self:custom.cloudfrontHostedZoneId}
-
-  Outputs:
-
-    FrontendBucketName:
-      Value:
-        Ref: FrontendBucket
-
-    FrontendDistributionId:
-      Value:
-        Ref: FrontendDistribution
-
-    FrontendPublicUrl:
-      Value:
-        Fn::If:
-          - IsProd
-          - https://${self:custom.domainName}
-          - Fn::Join:
-              - ""
-              - - "https://"
-                - Fn::GetAtt:
-                    - FrontendDistribution
-                    - DomainName
+      FrontendPublicUrl:
+        Value:
+          Fn::If:
+            - IsProd
+            - https://${self:custom.domainName}
+            - Fn::Join:
+                - ""
+                - - "https://"
+                  - Fn::GetAtt:
+                      - FrontendDistribution
+                      - DomainName
