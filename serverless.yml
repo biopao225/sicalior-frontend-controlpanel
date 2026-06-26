@@ -10,24 +10,32 @@ provider:
 custom:
   domainName: controlpanel.sicaliorazio.com
 
+  # Certificato ACM in us-east-1 per CloudFront (probabile wildcard *.sicaliorazio.com,
+  # lo stesso usato da areaclienti/homesite). Verificare che copra controlpanel.sicaliorazio.com.
+  cloudfrontCertArn: arn:aws:acm:us-east-1:710960565234:certificate/f7ca303e-aa17-48ee-a99b-ce4ca4cb183a
+
+  # Hosted Zone id fisso e globale di CloudFront (non modificare)
+  cloudfrontHostedZoneId: Z2FDTNDATAQYW2
+
   appConfig:
     prod:
-      baseUrl: https://z5e5v5fxjl.execute-api.eu-west-1.amazonaws.com
       frontUrl: https://www.sicaliorazio.com
-      loginUrl: https://controlpanel.sicaliorazio.com
       dateBookingUrl: https://sicali.euromaster-pneumatici.it/prenota-appuntamento
-      cognitoUserPoolId: eu-west-1_JtPfK9Baj
-      cognitoClientId: s8e1p3digsrbcqh032mp49i57
+      showOnlyPrimaryClassification: false
 
     dev:
-      baseUrl: https://z5e5v5fxjl.execute-api.eu-west-1.amazonaws.com
       frontUrl: https://www.sicaliorazio.com
-      loginUrl: https://controlpanel.sicaliorazio.com
       dateBookingUrl: https://sicali.euromaster-pneumatici.it/prenota-appuntamento
-      cognitoUserPoolId: eu-west-1_JtPfK9Baj
-      cognitoClientId: s8e1p3digsrbcqh032mp49i57
+      showOnlyPrimaryClassification: false
 
 resources:
+
+  Conditions:
+    IsProd:
+      Fn::Equals:
+        - ${self:provider.stage}
+        - prod
+
   Resources:
 
     #######################################
@@ -61,13 +69,6 @@ resources:
           OriginAccessControlOriginType: s3
 
     #######################################
-    # ACM CERTIFICATE (us-east-1 REQUIRED)
-    #######################################
-
-    # ⚠️ Il certificato va creato manualmente in us-east-1
-    # e poi inserisci qui l'ARN
-
-    #######################################
     # CLOUDFRONT DISTRIBUTION
     #######################################
 
@@ -77,10 +78,14 @@ resources:
         DistributionConfig:
           Enabled: true
           DefaultRootObject: index.html
-          # --- COMMENTA QUESTE RIGHE ---
-          # Aliases:
-          #   - ${self:custom.domainName}
-          # ----------------------------
+
+          Aliases:
+            Fn::If:
+              - IsProd
+              -
+                - ${self:custom.domainName}
+              - !Ref AWS::NoValue
+
           Origins:
             - Id: FrontendOrigin
               DomainName:
@@ -90,6 +95,7 @@ resources:
               S3OriginConfig: {}
               OriginAccessControlId:
                 Ref: FrontendOAC
+
           DefaultCacheBehavior:
             TargetOriginId: FrontendOrigin
             ViewerProtocolPolicy: redirect-to-https
@@ -101,14 +107,30 @@ resources:
               - HEAD
             ForwardedValues:
               QueryString: false
-          # --- COMMENTA QUESTA SEZIONE ---
-          # ViewerCertificate:
-          #   AcmCertificateArn: arn:aws:acm:us-east-1:XXXXXXXXXXXX:certificate/XXXXXXXX
-          #   SslSupportMethod: sni-only
-          # -------------------------------
-          # AGGIUNGI QUESTA PER USARE IL CERTIFICATO DEFAULT DI CLOUDFRONT
+
+          # config.json sempre fresco (no cache)
+          CacheBehaviors:
+            - PathPattern: config.json
+              TargetOriginId: FrontendOrigin
+              ViewerProtocolPolicy: redirect-to-https
+              AllowedMethods:
+                - GET
+                - HEAD
+              CachedMethods:
+                - GET
+                - HEAD
+              ForwardedValues:
+                QueryString: false
+              MinTTL: 0
+              DefaultTTL: 0
+              MaxTTL: 0
+
           ViewerCertificate:
-            CloudFrontDefaultCertificate: true
+            Fn::If:
+              - IsProd
+              - AcmCertificateArn: ${self:custom.cloudfrontCertArn}
+                SslSupportMethod: sni-only
+              - CloudFrontDefaultCertificate: true
 
     #######################################
     # BUCKET POLICY
@@ -136,6 +158,24 @@ resources:
                   AWS:SourceArn:
                     Fn::Sub: arn:aws:cloudfront::${AWS::AccountId}:distribution/${FrontendDistribution}
 
+    #######################################
+    # ROUTE53 — record pubblico (solo prod)
+    #######################################
+
+    FrontendDnsRecord:
+      Type: AWS::Route53::RecordSet
+      Condition: IsProd
+      Properties:
+        HostedZoneName: sicaliorazio.com.
+        Name: ${self:custom.domainName}.
+        Type: A
+        AliasTarget:
+          DNSName:
+            Fn::GetAtt:
+              - FrontendDistribution
+              - DomainName
+          HostedZoneId: ${self:custom.cloudfrontHostedZoneId}
+
   Outputs:
 
     FrontendBucketName:
@@ -146,16 +186,14 @@ resources:
       Value:
         Ref: FrontendDistribution
 
-    FrontendDomainName:
+    FrontendPublicUrl:
       Value:
-        Fn::GetAtt:
-          - FrontendDistribution
-          - DomainName
-
-    FrontendConfigUrl:
-      Value:
-        Fn::Join:
-          - ""
-          - - "https://"
-            - Fn::GetAtt: [FrontendDistribution, DomainName]
-            - "/config.json"
+        Fn::If:
+          - IsProd
+          - https://${self:custom.domainName}
+          - Fn::Join:
+              - ""
+              - - "https://"
+                - Fn::GetAtt:
+                    - FrontendDistribution
+                    - DomainName
