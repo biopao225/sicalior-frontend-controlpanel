@@ -6,6 +6,7 @@ import '../../core/state/menu_state.dart';
 import '../auth/admin_auth_page.dart';
 import '../features/dashboard/dashboard_view.dart';
 import '../features/notifications/notifications_view.dart';
+import '../features/employees/employees_view.dart';
 import 'admin_header_view.dart';
 import 'admin_menu_drawer.dart';
 
@@ -50,8 +51,9 @@ class AdminHomePage extends StatelessWidget {
         return const DashboardView();
       case AdminSection.notifiche:
         return const NotificationsView();
-      case AdminSection.clienti:
       case AdminSection.dipendenti:
+        return const EmployeesView();
+      case AdminSection.clienti:
         return _Placeholder(label: section.label);
     }
   }

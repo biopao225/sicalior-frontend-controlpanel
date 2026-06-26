@@ -6,6 +6,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'core/state/menu_state.dart';
 import 'core/state/dashboard_state.dart';
 import 'core/state/notifications_state.dart';
+import 'core/state/employees_state.dart';
 import 'ui/shell/admin_home_page.dart';
 
 void main() async {
@@ -105,6 +106,18 @@ void main() async {
             notificationsState ??= NotificationsState();
             notificationsState.api = apiService;
             return notificationsState;
+          },
+        ),
+
+        // ─────────────────────────────
+        // DIPENDENTI
+        // ─────────────────────────────
+        ChangeNotifierProxyProvider<ApiService, EmployeesState>(
+          create: (_) => EmployeesState(),
+          update: (_, apiService, employeesState) {
+            employeesState ??= EmployeesState();
+            employeesState.api = apiService;
+            return employeesState;
           },
         ),
       ],
