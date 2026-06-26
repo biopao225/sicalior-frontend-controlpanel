@@ -36,10 +36,7 @@ extension AdminSectionInfo on AdminSection {
   }
 
   /// Sezioni attualmente implementate.
-  bool get enabled =>
-      this == AdminSection.dashboard ||
-      this == AdminSection.notifiche ||
-      this == AdminSection.dipendenti;
+  bool get enabled => true;
 }
 
 /// Gestisce la sezione corrente selezionata dal menu.

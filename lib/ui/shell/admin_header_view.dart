@@ -6,6 +6,7 @@ import '../../core/state/menu_state.dart';
 import '../../core/state/dashboard_state.dart';
 import '../../core/state/notifications_state.dart';
 import '../../core/state/employees_state.dart';
+import '../../core/state/clients_state.dart';
 
 /// Header del pannello admin: pulsante menu (hamburger) a sinistra, logo
 /// centrale, identità utente + logout a destra.
@@ -75,6 +76,7 @@ class AdminHeaderWidget extends StatelessWidget {
                         context.read<DashboardState>().reset();
                         context.read<NotificationsState>().reset();
                         context.read<EmployeesState>().reset();
+                        context.read<ClientsState>().reset();
                         context.read<MenuState>().reset();
                         context.read<AdminAppState>().logout();
                       },

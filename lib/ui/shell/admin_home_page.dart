@@ -7,6 +7,7 @@ import '../auth/admin_auth_page.dart';
 import '../features/dashboard/dashboard_view.dart';
 import '../features/notifications/notifications_view.dart';
 import '../features/employees/employees_view.dart';
+import '../features/clients/clients_view.dart';
 import 'admin_header_view.dart';
 import 'admin_menu_drawer.dart';
 
@@ -54,22 +55,7 @@ class AdminHomePage extends StatelessWidget {
       case AdminSection.dipendenti:
         return const EmployeesView();
       case AdminSection.clienti:
-        return _Placeholder(label: section.label);
+        return const ClientsView();
     }
-  }
-}
-
-class _Placeholder extends StatelessWidget {
-  final String label;
-  const _Placeholder({required this.label});
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Text(
-        '$label — in arrivo',
-        style: Theme.of(context).textTheme.titleMedium,
-      ),
-    );
   }
 }

@@ -7,6 +7,7 @@ import 'core/state/menu_state.dart';
 import 'core/state/dashboard_state.dart';
 import 'core/state/notifications_state.dart';
 import 'core/state/employees_state.dart';
+import 'core/state/clients_state.dart';
 import 'ui/shell/admin_home_page.dart';
 
 void main() async {
@@ -118,6 +119,18 @@ void main() async {
             employeesState ??= EmployeesState();
             employeesState.api = apiService;
             return employeesState;
+          },
+        ),
+
+        // ─────────────────────────────
+        // CLIENTI
+        // ─────────────────────────────
+        ChangeNotifierProxyProvider<ApiService, ClientsState>(
+          create: (_) => ClientsState(),
+          update: (_, apiService, clientsState) {
+            clientsState ??= ClientsState();
+            clientsState.api = apiService;
+            return clientsState;
           },
         ),
       ],
