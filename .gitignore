@@ -82,3 +82,15 @@ app.*.map.json
 # Serveless
 # =========================
 .serverless/
+
+# =========================
+# Environment
+# =========================
+.env
+.env.*
+!.env.example
+
+# =========================
+# IDE run configurations
+# =========================
+*.run.xml
