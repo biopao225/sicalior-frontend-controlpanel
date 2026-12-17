@@ -213,6 +213,26 @@ try {
         exit 1
     }
 
+    # Versione negli indirizzi dei file JS di avvio: l'invalidazione di
+    # CloudFront non svuota la cache dei browser, un indirizzo nuovo si'.
+    # Le regex accettano anche un ?v= gia' presente (build non rigenerata).
+    $BuildVersion = Get-Date -Format 'yyyyMMddHHmmss'
+    $WebDir = (Resolve-Path 'build/web').Path
+    $Sostituzioni = @(
+        @{ File = 'index.html'; Cerca = 'src="flutter_bootstrap\.js(\?v=\d+)?"'; Nuovo = "src=`"flutter_bootstrap.js?v=$BuildVersion`"" },
+        @{ File = 'flutter_bootstrap.js'; Cerca = '"mainJsPath":"main\.dart\.js(\?v=\d+)?"'; Nuovo = "`"mainJsPath`":`"main.dart.js?v=$BuildVersion`"" }
+    )
+    foreach ($s in $Sostituzioni) {
+        $percorso = Join-Path $WebDir $s.File
+        $testo = [IO.File]::ReadAllText($percorso)
+        if ([regex]::Matches($testo, $s.Cerca).Count -ne 1) {
+            Write-Error "Versione non applicabile a $($s.File): riferimento atteso non trovato"
+            exit 1
+        }
+        [IO.File]::WriteAllText($percorso, [regex]::Replace($testo, $s.Cerca, $s.Nuovo))
+    }
+    Write-Host "Versione build: $BuildVersion" -ForegroundColor Green
+
     # ==========================================
     # 6. Recupero bucket S3
     # ==========================================
@@ -259,14 +279,27 @@ try {
         --delete `
         --cache-control "max-age=31536000,public" `
         --exclude "index.html" `
-        --exclude "config.json"
-
-    aws s3 cp build/web/index.html "s3://$BucketName/index.html" `
-        --cache-control "no-cache"
+        --exclude "config.json" `
+        --exclude "main.dart.js" `
+        --exclude "flutter_bootstrap.js" `
+        --exclude "flutter_service_worker.js" `
+        --exclude "version.json"
 
     if ($LASTEXITCODE -ne 0) {
         Write-Error "S3 upload failed"
         exit 1
+    }
+
+    # File che cambiano a ogni build: il browser deve sempre ricontrollarli.
+    # index.html va per ultimo, quando i file a cui punta sono gia' online.
+    foreach ($file in 'main.dart.js', 'flutter_bootstrap.js', 'flutter_service_worker.js', 'version.json', 'index.html') {
+        aws s3 cp "build/web/$file" "s3://$BucketName/$file" `
+            --cache-control "no-cache"
+
+        if ($LASTEXITCODE -ne 0) {
+            Write-Error "S3 upload failed: $file"
+            exit 1
+        }
     }
 
     # ==========================================
