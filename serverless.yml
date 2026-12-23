@@ -6,6 +6,9 @@ provider:
   name: aws
   region: eu-west-1
   stage: ${opt:stage, 'prod'}
+  # Tag per ripartire i costi AWS tra i committenti (si propaga alle risorse dello stack)
+  stackTags:
+    Cliente: sicalior
 
 custom:
   domainName: controlpanel.sicaliorazio.com
